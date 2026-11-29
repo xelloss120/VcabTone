@@ -4,24 +4,233 @@
 // --tooltip x,y: 画面の中の (x, y) にマウスを乗せたときのツールチップも描き込む（出る位置の確かめ用）
 // --scale n: n 倍の解像度で描く（紹介画像用。初期値 1）
 // --listen: 削った音だけを聞く をオンにして撮る
+// --exe: EXE 版の画面（「オーディオ設定」ボタンあり）で撮る
+//
+// 紹介動画用（出力.png の代わりに --frames を付けると、出力.png の所はフォルダとして扱う）:
+//   vcabtn_shot 入力.wav 出力フォルダ --frames [キー=値 ...] [--event 秒:キー=値 ...] [--click 秒:ボタンの文字 ...]
+//               [--tip 秒:x,y ...] [--scale n]
+// --tip: その時から、画面の (x, y) にマウスを乗せたときのツールチップを描き込む（x が負なら消す）
+// 出力フォルダ: 00000.png …（1/30 秒ごと、音の終わりまで）、out.wav（出力の音）、layout.txt（部品の位置）
 #include "PluginProcessor.h"
+#include "GraphView.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <vector>
+
+namespace
+{
+struct Event
+{
+    enum Kind { setting, click, tip };
+    int sample;
+    Kind kind;
+    std::string key;     // パラメータのキー。click のときはボタンの文字
+    float value;
+    juce::Point<int> at; // tip のときの位置
+};
+
+bool applySetting (VcabToneProcessor& processor, const std::string& key, float value)
+{
+    for (const auto& p : vcab::paramTable())
+        if (key == p.key)
+        {
+            auto* param = processor.param (p.id);
+            param->setValueNotifyingHost (param->convertTo0to1 (value));
+            return true;
+        }
+    std::printf ("unknown parameter: %s\n", key.c_str());
+    return false;
+}
+
+juce::Button* findButton (juce::Component& parent, const juce::String& text)
+{
+    for (auto* c : parent.getChildren())
+    {
+        if (auto* b = dynamic_cast<juce::Button*> (c); b != nullptr && b->getButtonText() == text)
+            return b;
+        if (auto* found = findButton (*c, text))
+            return found;
+    }
+    return nullptr;
+}
+
+// (x, y) にマウスを乗せたときのツールチップを、撮った画像に描き込む
+void drawTooltip (juce::Component& editor, juce::Image& image, juce::Point<int> at, float scale, bool markMouse)
+{
+    // つまみの数字の欄（中の Label）には説明がないので、説明のある部品まで親をたどる
+    juce::String tip;
+    for (auto* c = editor.getComponentAt (at); c != nullptr && c != &editor && tip.isEmpty(); c = c->getParentComponent())
+        if (auto* client = dynamic_cast<juce::TooltipClient*> (c))
+            tip = client->getTooltip();
+    if (tip.isEmpty())
+        return;
+    auto& lf = editor.getLookAndFeel();
+    const auto b = lf.getTooltipBounds (tip, at, editor.getLocalBounds());
+    juce::Graphics g (image);
+    g.addTransform (juce::AffineTransform::scale (scale));
+    if (markMouse)
+    {
+        g.setColour (juce::Colours::red);
+        g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre (at.toFloat())); // マウスの位置
+    }
+    g.setOrigin (b.getPosition());
+    lf.drawTooltip (g, tip, b.getWidth(), b.getHeight());
+}
+
+int runFrames (VcabToneProcessor& processor, const juce::AudioBuffer<float>& input, double fs, std::vector<Event> events,
+               const juce::File& outDir, float scale)
+{
+    const int len = input.getNumSamples();
+    std::stable_sort (events.begin(), events.end(), [] (const Event& x, const Event& y) { return x.sample < y.sample; });
+    outDir.createDirectory();
+
+    constexpr int kBlock = 256;
+    processor.setPlayConfigDetails (2, 2, fs, kBlock);
+    processor.prepareToPlay (fs, kBlock);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
+    editor->setVisible (true);
+
+    {
+        const auto layoutFile = outDir.getChildFile ("layout.txt");
+        layoutFile.deleteFile();
+        juce::FileOutputStream out (layoutFile);
+        if (! out.openedOk())
+        {
+            std::printf ("cannot write layout.txt\n");
+            return 1;
+        }
+        // 部品の位置は文字にして書く（std::FILE を使わず、日本語のフォルダ名でも開けるように）
+        struct Writer
+        {
+            static void walk (juce::Component& parent, juce::Point<int> origin, juce::OutputStream& o)
+            {
+                for (auto* c : parent.getChildren())
+                {
+                    if (! c->isVisible())
+                        continue;
+                    const auto b = c->getBounds() + origin;
+                    juce::String kind = "component", text;
+                    if (dynamic_cast<GraphView*> (c) != nullptr)
+                        kind = "graph";
+                    else if (auto* combo = dynamic_cast<juce::ComboBox*> (c))
+                        kind = "combo", text = combo->getText();
+                    else if (auto* slider = dynamic_cast<juce::Slider*> (c))
+                        kind = "slider", text = slider->getName();
+                    else if (auto* label = dynamic_cast<juce::Label*> (c))
+                        kind = "label", text = label->getText();
+                    else if (auto* button = dynamic_cast<juce::Button*> (c))
+                        kind = "button", text = button->getButtonText();
+                    o << kind << "\t" << b.getX() << "\t" << b.getY() << "\t" << b.getWidth() << "\t" << b.getHeight() << "\t" << text << "\n";
+                    walk (*c, b.getPosition(), o);
+                }
+            }
+        };
+        out << "editor\t0\t0\t" << editor->getWidth() << "\t" << editor->getHeight() << "\t\n";
+        Writer::walk (*editor, {}, out);
+    }
+
+    auto* mm = juce::MessageManager::getInstance();
+    const int perFrame = static_cast<int> (fs / 30.0);
+    juce::AudioBuffer<float> block (2, kBlock), output (1, len);
+    juce::MidiBuffer midi;
+    juce::PNGImageFormat png;
+    size_t nextEvent = 0;
+    int sinceFrame = 0, frameIndex = 0;
+    juce::Point<int> tipAt { -1, -1 };
+    for (int pos = 0; pos + kBlock <= len; pos += kBlock)
+    {
+        for (; nextEvent < events.size() && events[nextEvent].sample <= pos; ++nextEvent)
+        {
+            const auto& e = events[nextEvent];
+            if (e.kind == Event::click)
+            {
+                auto* b = findButton (*editor, juce::String (juce::CharPointer_UTF8 (e.key.c_str())));
+                if (b == nullptr)
+                {
+                    std::printf ("no button: %s\n", e.key.c_str());
+                    return 1;
+                }
+                b->triggerClick();
+            }
+            else if (e.kind == Event::tip)
+                tipAt = e.at;
+            else if (! applySetting (processor, e.key, e.value))
+                return 1;
+        }
+        for (int c = 0; c < 2; ++c)
+            block.copyFrom (c, 0, input, std::min (c, input.getNumChannels() - 1), pos, kBlock);
+        processor.processBlock (block, midi);
+        output.copyFrom (0, pos, block, 0, 0, kBlock);
+        if ((sinceFrame += kBlock) >= perFrame)
+        {
+            sinceFrame -= perFrame;
+            mm->runDispatchLoopUntil (34); // 画面のタイマーを回す
+            auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, scale);
+            if (tipAt.x >= 0)
+                drawTooltip (*editor, image, tipAt, scale, false);
+            const auto frameFile = outDir.getChildFile (juce::String (frameIndex).paddedLeft ('0', 5) + ".png");
+            frameFile.deleteFile();
+            juce::FileOutputStream out (frameFile);
+            if (! out.openedOk() || ! png.writeImageToStream (image, out))
+            {
+                std::printf ("cannot write frame %d\n", frameIndex);
+                return 1;
+            }
+            ++frameIndex;
+        }
+    }
+
+    const auto outWav = outDir.getChildFile ("out.wav");
+    outWav.deleteFile();
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream (outWav.createOutputStream());
+    auto options = juce::AudioFormatWriterOptions().withSampleRate (fs).withNumChannels (1).withBitsPerSample (32)
+                       .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
+    std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (stream, options));
+    if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (output, 0, output.getNumSamples()))
+    {
+        std::printf ("cannot write out.wav\n");
+        return 1;
+    }
+    writer.reset();
+    std::printf ("%d frames\n", frameIndex);
+    editor = nullptr;
+    return 0;
+}
+} // namespace
 
 static int run (int argc, char** argv)
 {
     if (argc < 3)
     {
-        std::printf ("usage: vcabtn_shot in.wav out.png [key=value ...] [--at seconds]\n");
+        std::printf ("usage: vcabtn_shot in.wav out.png [key=value ...] [--at seconds]\n"
+                     "       vcabtn_shot in.wav outdir --frames [key=value ...] [--event sec:key=value] [--click sec:button] [--tip sec:x,y]\n");
         return 1;
     }
     juce::ScopedJuceInitialiser_GUI gui;
 
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    const juce::File inFile { juce::String (juce::CharPointer_UTF8 (argv[1])) };
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (inFile));
+    if (reader == nullptr)
+    {
+        std::printf ("cannot read %s\n", argv[1]);
+        return 1;
+    }
+    const double fs = reader->sampleRate;
+    const int len = static_cast<int> (reader->lengthInSamples);
+    juce::AudioBuffer<float> input (static_cast<int> (reader->numChannels), len);
+    reader->read (&input, 0, len, 0, true, true);
+
     double at = 2.0;
     float scale = 1.0f;
+    bool frames = false;
+    std::vector<Event> events;
     juce::Point<int> tipAt { -1, -1 };
     auto processor = std::make_unique<VcabToneProcessor>();
     for (int i = 3; i < argc; ++i)
@@ -38,6 +247,16 @@ static int run (int argc, char** argv)
             processor->listenRemoved.store (true);
             continue;
         }
+        if (a == "--frames")
+        {
+            frames = true;
+            continue;
+        }
+        if (a == "--exe")
+        {
+            processor->openAudioSettings = [] {}; // EXE 版と同じく「オーディオ設定」ボタンを出す（押しても何もしない）
+            continue;
+        }
         if (a == "--scale" && i + 1 < argc)
         {
             scale = std::stof (argv[++i]);
@@ -48,36 +267,36 @@ static int run (int argc, char** argv)
             at = std::stod (argv[++i]);
             continue;
         }
+        if ((a == "--event" || a == "--click" || a == "--tip") && i + 1 < argc)
+        {
+            const std::string s = argv[++i];
+            const auto colon = s.find (':');
+            const int sample = static_cast<int> (std::stod (s.substr (0, colon)) * fs);
+            const auto rest = s.substr (colon + 1);
+            if (a == "--click")
+                events.push_back ({ sample, Event::click, rest, 0.0f, {} });
+            else if (a == "--tip")
+            {
+                const auto xy = juce::StringArray::fromTokens (juce::String (rest), ",", "");
+                events.push_back ({ sample, Event::tip, {}, 0.0f, { xy[0].getIntValue(), xy[1].getIntValue() } });
+            }
+            else
+            {
+                const auto eq = rest.find ('=');
+                events.push_back ({ sample, Event::setting, rest.substr (0, eq), std::stof (rest.substr (eq + 1)), {} });
+            }
+            continue;
+        }
         const auto eq = a.find ('=');
-        bool ok = false;
-        if (eq != std::string::npos)
-            for (const auto& p : vcab::paramTable())
-                if (a.substr (0, eq) == p.key)
-                {
-                    auto* param = processor->param (p.id);
-                    param->setValueNotifyingHost (param->convertTo0to1 (std::stof (a.substr (eq + 1))));
-                    ok = true;
-                }
-        if (! ok)
+        if (eq == std::string::npos || ! applySetting (*processor, a.substr (0, eq), std::stof (a.substr (eq + 1))))
         {
             std::printf ("unknown argument: %s\n", a.c_str());
             return 1;
         }
     }
 
-    juce::AudioFormatManager formats;
-    formats.registerBasicFormats();
-    const juce::File inFile { juce::String (juce::CharPointer_UTF8 (argv[1])) };
-    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (inFile));
-    if (reader == nullptr)
-    {
-        std::printf ("cannot read %s\n", argv[1]);
-        return 1;
-    }
-    const double fs = reader->sampleRate;
-    const int len = static_cast<int> (reader->lengthInSamples);
-    juce::AudioBuffer<float> input (static_cast<int> (reader->numChannels), len);
-    reader->read (&input, 0, len, 0, true, true);
+    if (frames)
+        return runFrames (*processor, input, fs, events, juce::File (juce::String (juce::CharPointer_UTF8 (argv[2]))), scale);
 
     constexpr int kBlock = 256;
     processor->setPlayConfigDetails (2, 2, fs, kBlock);
@@ -108,22 +327,7 @@ static int run (int argc, char** argv)
 
     auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, scale);
     if (tipAt.x >= 0)
-    {
-        auto* c = editor->getComponentAt (tipAt);
-        auto* client = dynamic_cast<juce::TooltipClient*> (c);
-        const auto tip = client != nullptr ? client->getTooltip() : juce::String();
-        if (tip.isNotEmpty())
-        {
-            auto& lf = editor->getLookAndFeel();
-            const auto b = lf.getTooltipBounds (tip, tipAt, editor->getLocalBounds());
-            juce::Graphics g (image);
-            g.addTransform (juce::AffineTransform::scale (scale));
-            g.setColour (juce::Colours::red);
-            g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre (tipAt.toFloat())); // マウスの位置
-            g.setOrigin (b.getPosition());
-            lf.drawTooltip (g, tip, b.getWidth(), b.getHeight());
-        }
-    }
+        drawTooltip (*editor, image, tipAt, scale, true);
     const juce::File outFile { juce::String (juce::CharPointer_UTF8 (argv[2])) };
     outFile.deleteFile();
     juce::FileOutputStream out (outFile);

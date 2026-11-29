@@ -317,7 +317,7 @@ cmake --build build --config Release --target VcabTone_VST3 VcabTone_Standalone 
   - `Dsp/MathConstants.h`: 円周率。
 - `Source/Plugin/`: プラグイン（PluginProcessor、PluginEditor、GraphView、LookAndFeel、EditorStyle.h）。入力チャンネルの選択（`mixToMono`）は VcabDenoise 1.2.5 と同じコード。バイパスはホストのバイパスと同じパラメータ（`getBypassParameter`。VcabDenoise と同じ）。「削った音だけを聞く」はパラメータにせず、プロセッサの atomic に持つ（保存しない）。設定を読むとき、保存した設定にないパラメータ（前の版の設定を読んだときの、低域・中域・高域の形など）は初期値で補う（JUCE の `replaceState` は、ないパラメータを今の値のまま残すため。2026-11-28）。グラフ（GraphView）は、画素ごとの周波数と EQ の曲線を、大きさや設定が変わったときだけ計算し直す。ホストに伝える操作（beginChangeGesture）は、パラメータごとに開いている数を数え、ドラッグ中のダブルクリックやホイールで二重に開かない（JUCE の jassert に当たっていた）。
 - `Source/Standalone/`: EXE 版の外枠（VcabShift のものと同じ。クラスの名前だけ替えた）。
-- `Tools/Render/`: WAV の処理ツール（vcabtn_render）。`Tools/Shot/`: 画面の撮影ツール（vcabtn_shot。`--listen` で「削った音だけを聞く」をオンにして撮る）。どちらも Windows では引数を UTF-8 で受け取る（wmain）。
+- `Tools/Render/`: WAV の処理ツール（vcabtn_render）。`Tools/Shot/`: 画面の撮影ツール（vcabtn_shot。`--listen` で「削った音だけを聞く」をオンにして撮る。`--exe` で EXE 版の画面（「オーディオ設定」ボタンあり）。紹介動画用に `--frames` で 1/30 秒ごとの連番の PNG と出力の音を書き、途中で設定を変える `--event`、ボタンを押す `--click`、ツールチップを出す `--tip` を付けられる。2026-11-29）。どちらも Windows では引数を UTF-8 で受け取る（wmain）。
 - `Tools/Icon/make_icon.py`: アイコン（VoiChanAlgoBox のアイコンに、EQ の線と同じ黄色 #e8c050 の帯と、白の「TONE」）。
 
 ### 係数の決め方（3 章の「傾きの作り方」）
