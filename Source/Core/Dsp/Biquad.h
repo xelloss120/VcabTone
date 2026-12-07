@@ -6,7 +6,7 @@
 #include <array>
 #include <complex>
 
-namespace vcab
+namespace vcab::tone
 {
 
 struct BiquadCoeffs
@@ -85,4 +85,4 @@ BiquadCoeffs peak (double f, double gainDb, double octaves, double fs);
 
 } // namespace design
 
-} // namespace vcab
+} // namespace vcab::tone

@@ -50,7 +50,7 @@ static int run (int argc, char** argv)
         return 1;
     }
 
-    auto values = vcab::defaultValues();
+    auto values = vcab::tone::defaultValues();
     int block = 256;
     bool listen = false;
     std::string tracePath, responsePath;
@@ -60,10 +60,10 @@ static int run (int argc, char** argv)
     auto parseKeyValue = [] (const std::string& a, float& out) -> int
     {
         const auto eq = a.find ('=');
-        const int id = eq == std::string::npos ? -1 : vcab::findParamByKey (a.substr (0, eq));
+        const int id = eq == std::string::npos ? -1 : vcab::tone::findParamByKey (a.substr (0, eq));
         if (id < 0)
             return -1;
-        const auto& info = vcab::paramInfo (static_cast<vcab::P> (id));
+        const auto& info = vcab::tone::paramInfo (static_cast<vcab::tone::P> (id));
         float v = std::stof (a.substr (eq + 1));
         if (std::isnan (v))
             v = info.defaultValue;
@@ -119,7 +119,7 @@ static int run (int argc, char** argv)
         }
         values[static_cast<size_t> (id)] = v;
     }
-    const auto settings = vcab::Settings::fromValues (values);
+    const auto settings = vcab::tone::Settings::fromValues (values);
 
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
@@ -148,13 +148,13 @@ static int run (int argc, char** argv)
         const float* c0 = input.getReadPointer (0);
         const float* c1 = input.getReadPointer (numCh > 1 ? 1 : 0);
         for (int i = 0; i < len; ++i)
-            data[static_cast<size_t> (i)] = ch == vcab::InputChannel::ch2       ? c1[i]
-                                            : ch == vcab::InputChannel::average ? 0.5f * (c0[i] + c1[i])
+            data[static_cast<size_t> (i)] = ch == vcab::tone::InputChannel::ch2       ? c1[i]
+                                            : ch == vcab::tone::InputChannel::average ? 0.5f * (c0[i] + c1[i])
                                                                                 : c0[i];
     }
 
-    vcab::Engine engine;
-    std::vector<vcab::DeEsser::TraceRow> trace;
+    vcab::tone::Engine engine;
+    std::vector<vcab::tone::DeEsser::TraceRow> trace;
     if (! tracePath.empty())
     {
         trace.reserve (static_cast<size_t> (len / (0.001 * fs)) + 16);
@@ -184,7 +184,7 @@ static int run (int argc, char** argv)
         }
         if (changed)
         {
-            const auto s2 = vcab::Settings::fromValues (values);
+            const auto s2 = vcab::tone::Settings::fromValues (values);
             engine.setSettings (s2);
         }
         if (nextChange < changes.size())
@@ -235,11 +235,11 @@ static int run (int argc, char** argv)
         rl << "f,db\n";
         if (! changes.empty())
             std::printf ("response: the settings before --set-at\n");
-        const auto chain = vcab::Eq::design (settings.eq, fs);
+        const auto chain = vcab::tone::Eq::design (settings.eq, fs);
         for (int k = 0; k <= 400; ++k)
         {
             const double f = 10.0 * std::pow (2.0, k / 400.0 * std::log2 (0.5 * fs / 10.0));
-            rl << f << ',' << vcab::Eq::responseDb (chain, f, fs) << '\n';
+            rl << f << ',' << vcab::tone::Eq::responseDb (chain, f, fs) << '\n';
         }
     }
 

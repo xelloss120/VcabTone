@@ -9,13 +9,13 @@ juce::String u8 (const char* s) { return juce::String (juce::CharPointer_UTF8 (s
 juce::AudioProcessorValueTreeState::ParameterLayout VcabToneProcessor::createLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
-    for (const auto& p : vcab::paramTable())
+    for (const auto& p : vcab::tone::paramTable())
     {
         const juce::ParameterID id { p.key, 1 };
-        const bool automatable = ! vcab::isUiSetting (p.id);
+        const bool automatable = ! vcab::tone::isUiSetting (p.id);
         switch (p.type)
         {
-            case vcab::ParamType::real:
+            case vcab::tone::ParamType::real:
             {
                 juce::NormalisableRange<float> range (p.minValue, p.maxValue, p.step);
                 if (p.skewCentre > 0.0f)
@@ -42,11 +42,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout VcabToneProcessor::createLay
                         })));
                 break;
             }
-            case vcab::ParamType::toggle:
+            case vcab::tone::ParamType::toggle:
                 layout.add (std::make_unique<juce::AudioParameterBool> (
                     id, u8 (p.name), p.defaultValue >= 0.5f, juce::AudioParameterBoolAttributes().withAutomatable (automatable)));
                 break;
-            case vcab::ParamType::choice:
+            case vcab::tone::ParamType::choice:
             {
                 juce::StringArray choices;
                 for (const auto* c : p.choices)
@@ -66,7 +66,7 @@ VcabToneProcessor::VcabToneProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "VcabTone", createLayout())
 {
-    for (const auto& p : vcab::paramTable())
+    for (const auto& p : vcab::tone::paramTable())
         params[static_cast<size_t> (p.id)] = apvts.getParameter (p.key);
 }
 
@@ -78,12 +78,12 @@ bool VcabToneProcessor::isBusesLayoutSupported (const BusesLayout& layouts) cons
     return ok (in) && ok (out);
 }
 
-vcab::Settings VcabToneProcessor::currentSettings() const
+vcab::tone::Settings VcabToneProcessor::currentSettings() const
 {
-    std::array<float, vcab::kNumParams> v {};
-    for (int i = 0; i < vcab::kNumParams; ++i)
-        v[static_cast<size_t> (i)] = value (static_cast<vcab::P> (i));
-    return vcab::Settings::fromValues (v);
+    std::array<float, vcab::tone::kNumParams> v {};
+    for (int i = 0; i < vcab::tone::kNumParams; ++i)
+        v[static_cast<size_t> (i)] = value (static_cast<vcab::tone::P> (i));
+    return vcab::tone::Settings::fromValues (v);
 }
 
 void VcabToneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -199,9 +199,9 @@ juce::AudioProcessorEditor* VcabToneProcessor::createEditor()
 void VcabToneProcessor::resetAllParameters()
 {
     // 入力チャンネルは環境（オーディオインターフェース）に合わせた設定なので、戻さない
-    for (const auto& p : vcab::paramTable())
+    for (const auto& p : vcab::tone::paramTable())
     {
-        if (vcab::isUiSetting (p.id))
+        if (vcab::tone::isUiSetting (p.id))
             continue;
         // ホストに 1 回の操作として伝える（オートメーションの書き込みや元に戻すで、値が飛ばないように）
         auto* ranged = param (p.id);
@@ -225,7 +225,7 @@ void VcabToneProcessor::setStateInformation (const void* data, int sizeInBytes)
             auto tree = juce::ValueTree::fromXml (*xml);
             // 前の版で保存した設定にないパラメータ（後から足した、低域・中域・高域の形など）は、初期値で補う。
             // JUCE は、ないパラメータを今の値のまま残すので、補わないと保存したときと違う音になる
-            for (const auto& p : vcab::paramTable())
+            for (const auto& p : vcab::tone::paramTable())
                 if (! tree.getChildWithProperty ("id", p.key).isValid())
                 {
                     juce::ValueTree child ("PARAM");

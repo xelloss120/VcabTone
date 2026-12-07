@@ -4,7 +4,7 @@
 #include <cmath>
 #include <limits>
 
-namespace vcab
+namespace vcab::tone
 {
 
 namespace
@@ -212,4 +212,4 @@ void DeEsser::process (float* data, int n)
     }
 }
 
-} // namespace vcab
+} // namespace vcab::tone

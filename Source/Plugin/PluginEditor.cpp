@@ -18,14 +18,14 @@ constexpr int kToggleBox = 4 + static_cast<int> (VCLookAndFeel::kMinFontSize * 1
 // EQ の 5 列（ローカット、低域、中域、高域、ハイカット）の、行ごとのパラメータ（count は空き）。
 // 低域・中域・高域の最後の行は、シェルフなら傾き、ベルなら幅（同じ所に置き、形で出す方を替える）
 constexpr int kEqRows = 4;
-const vcab::P kEqGrid[5][kEqRows] = {
-    { vcab::P::count, vcab::P::count, vcab::P::lowCutFreq, vcab::P::lowCutSlope },
-    { vcab::P::lowShape, vcab::P::lowGain, vcab::P::lowFreq, vcab::P::lowSlope },
-    { vcab::P::midShape, vcab::P::midGain, vcab::P::midFreq, vcab::P::midSlope },
-    { vcab::P::highShape, vcab::P::highGain, vcab::P::highFreq, vcab::P::highSlope },
-    { vcab::P::count, vcab::P::count, vcab::P::highCutFreq, vcab::P::highCutSlope },
+const vcab::tone::P kEqGrid[5][kEqRows] = {
+    { vcab::tone::P::count, vcab::tone::P::count, vcab::tone::P::lowCutFreq, vcab::tone::P::lowCutSlope },
+    { vcab::tone::P::lowShape, vcab::tone::P::lowGain, vcab::tone::P::lowFreq, vcab::tone::P::lowSlope },
+    { vcab::tone::P::midShape, vcab::tone::P::midGain, vcab::tone::P::midFreq, vcab::tone::P::midSlope },
+    { vcab::tone::P::highShape, vcab::tone::P::highGain, vcab::tone::P::highFreq, vcab::tone::P::highSlope },
+    { vcab::tone::P::count, vcab::tone::P::count, vcab::tone::P::highCutFreq, vcab::tone::P::highCutSlope },
 };
-const vcab::P kEqWidth[5] = { vcab::P::count, vcab::P::lowWidth, vcab::P::midWidth, vcab::P::highWidth, vcab::P::count };
+const vcab::tone::P kEqWidth[5] = { vcab::tone::P::count, vcab::tone::P::lowWidth, vcab::tone::P::midWidth, vcab::tone::P::highWidth, vcab::tone::P::count };
 const char* const kEqRowNames[kEqRows] = { "形", "増減", "周波数", "傾き・幅" };
 const char* const kEqRowHelp[kEqRows] = {
     "低域・中域・高域の形（ベル、ローシェルフ、ハイシェルフ）。",
@@ -35,9 +35,9 @@ const char* const kEqRowHelp[kEqRows] = {
 };
 } // namespace
 
-VcabToneEditor::Control& VcabToneEditor::add (vcab::P id, bool withLabel)
+VcabToneEditor::Control& VcabToneEditor::add (vcab::tone::P id, bool withLabel)
 {
-    const auto& info = vcab::paramInfo (id);
+    const auto& info = vcab::tone::paramInfo (id);
     auto& apvts = proc.state();
     auto c = std::make_unique<Control>();
     c->id = id;
@@ -51,22 +51,22 @@ VcabToneEditor::Control& VcabToneEditor::add (vcab::P id, bool withLabel)
     }
     switch (info.type)
     {
-        case vcab::ParamType::choice:
+        case vcab::tone::ParamType::choice:
             c->combo = std::make_unique<juce::ComboBox>();
             for (size_t i = 0; i < info.choices.size(); ++i)
                 c->combo->addItem (utf8 (info.choices[i]), static_cast<int> (i) + 1);
             c->combo->setTooltip (help);
             addAndMakeVisible (*c->combo);
-            if (id != vcab::P::inputChannel) // 入力チャンネルは「自動」の文字が変わるので、自前でつなぐ（timerCallback）
+            if (id != vcab::tone::P::inputChannel) // 入力チャンネルは「自動」の文字が変わるので、自前でつなぐ（timerCallback）
                 c->comboAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (apvts, info.key, *c->combo);
             break;
-        case vcab::ParamType::toggle:
+        case vcab::tone::ParamType::toggle:
             c->toggle = std::make_unique<juce::ToggleButton> (utf8 (info.name));
             c->toggle->setTooltip (help);
             addAndMakeVisible (*c->toggle);
             c->buttonAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, info.key, *c->toggle);
             break;
-        case vcab::ParamType::real:
+        case vcab::tone::ParamType::real:
             c->slider = std::make_unique<LimitedSlider>();
             c->slider->setTooltip (help);
             addAndMakeVisible (*c->slider);
@@ -84,14 +84,14 @@ VcabToneEditor::VcabToneEditor (VcabToneProcessor& p)
     lookAndFeel.setTooltipAvoid (&graph, this); // グラフの説明は、グラフの外に出す
 
     // 上の段
-    add (vcab::P::bypass, false);
+    add (vcab::tone::P::bypass, false);
     {
-        auto& input = add (vcab::P::inputChannel, true);
+        auto& input = add (vcab::tone::P::inputChannel, true);
         input.combo->onChange = [this, combo = input.combo.get()]
         {
             const int index = combo->getSelectedItemIndex();
-            auto* param = proc.param (vcab::P::inputChannel);
-            if (index < 0 || index == static_cast<int> (std::lround (proc.value (vcab::P::inputChannel))))
+            auto* param = proc.param (vcab::tone::P::inputChannel);
+            if (index < 0 || index == static_cast<int> (std::lround (proc.value (vcab::tone::P::inputChannel))))
                 return;
             param->beginChangeGesture();
             param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (index)));
@@ -107,34 +107,34 @@ VcabToneEditor::VcabToneEditor (VcabToneProcessor& p)
         eqRowLabels[r].setTooltip (utf8 (kEqRowHelp[r]));
         addAndMakeVisible (eqRowLabels[r]);
     }
-    add (vcab::P::lowCutOn, false);
-    add (vcab::P::highCutOn, false);
-    const vcab::P titled[3] = { vcab::P::lowGain, vcab::P::midGain, vcab::P::highGain };
+    add (vcab::tone::P::lowCutOn, false);
+    add (vcab::tone::P::highCutOn, false);
+    const vcab::tone::P titled[3] = { vcab::tone::P::lowGain, vcab::tone::P::midGain, vcab::tone::P::highGain };
     for (int k = 0; k < 3; ++k)
     {
-        eqTitles[k].setText (utf8 (vcab::paramInfo (titled[k]).name), juce::dontSendNotification);
+        eqTitles[k].setText (utf8 (vcab::tone::paramInfo (titled[k]).name), juce::dontSendNotification);
         eqTitles[k].setColour (juce::Label::textColourId, kText);
-        eqTitles[k].setTooltip (utf8 (vcab::paramInfo (titled[k]).help));
+        eqTitles[k].setTooltip (utf8 (vcab::tone::paramInfo (titled[k]).help));
         eqTitles[k].setJustificationType (juce::Justification::centred);
         addAndMakeVisible (eqTitles[k]);
     }
     for (const auto& column : kEqGrid)
         for (auto id : column)
-            if (id != vcab::P::count)
+            if (id != vcab::tone::P::count)
                 add (id, false);
     for (auto id : kEqWidth)
-        if (id != vcab::P::count)
+        if (id != vcab::tone::P::count)
             add (id, false);
 
     // ディエッサーの帯
-    add (vcab::P::deessOn, false);
-    for (auto id : { vcab::P::deessSplit, vcab::P::deessSensitivity, vcab::P::deessMaxCut, vcab::P::deessLow, vcab::P::deessHigh })
+    add (vcab::tone::P::deessOn, false);
+    for (auto id : { vcab::tone::P::deessSplit, vcab::tone::P::deessSensitivity, vcab::tone::P::deessMaxCut, vcab::tone::P::deessLow, vcab::tone::P::deessHigh })
         add (id, true);
     // 判定の下端 < 境目 < 判定の上端（範囲から、ぶつかりうるのは境目と上端だけ）
-    control (vcab::P::deessSplit)->slider->limit = [this] (double v)
-    { return std::min (v, static_cast<double> (proc.value (vcab::P::deessHigh) / vcab::kDeessMinRatio)); };
-    control (vcab::P::deessHigh)->slider->limit = [this] (double v)
-    { return std::max (v, static_cast<double> (proc.value (vcab::P::deessSplit) * vcab::kDeessMinRatio)); };
+    control (vcab::tone::P::deessSplit)->slider->limit = [this] (double v)
+    { return std::min (v, static_cast<double> (proc.value (vcab::tone::P::deessHigh) / vcab::tone::kDeessMinRatio)); };
+    control (vcab::tone::P::deessHigh)->slider->limit = [this] (double v)
+    { return std::max (v, static_cast<double> (proc.value (vcab::tone::P::deessSplit) * vcab::tone::kDeessMinRatio)); };
 
     listenButton.setButtonText (utf8 ("削った音だけを聞く"));
     listenButton.setTooltip (utf8 ("ディエッサーが削った音だけを出します（何を削っているかを耳で確かめるため）。"
@@ -186,7 +186,7 @@ VcabToneEditor::~VcabToneEditor()
     setLookAndFeel (nullptr);
 }
 
-VcabToneEditor::Control* VcabToneEditor::control (vcab::P id)
+VcabToneEditor::Control* VcabToneEditor::control (vcab::tone::P id)
 {
     for (auto& c : controls)
         if (c->id == id)
@@ -198,7 +198,7 @@ void VcabToneEditor::CutMeter::paint (juce::Graphics& g)
 {
     // 左: サ行の検出のランプと「削り量」。バーは、上の「最大の削り量」のつまみと同じ位置・大きさ
     auto r = getLocalBounds().toFloat();
-    const float maxDb = vcab::paramInfo (vcab::P::deessMaxCut).maxValue;
+    const float maxDb = vcab::tone::paramInfo (vcab::tone::P::deessMaxCut).maxValue;
     const float cut = graph.displayCutDb();
     g.setFont (juce::FontOptions (kFont));
     auto labelBox = r.removeFromLeft (static_cast<float> (labelWidth));
@@ -236,7 +236,7 @@ void VcabToneEditor::resized()
     {
         auto h = r.removeFromTop (kHeader).reduced (0, 5);
         h.removeFromLeft (118);
-        control (vcab::P::bypass)->toggle->setBounds (h.removeFromLeft (110));
+        control (vcab::tone::P::bypass)->toggle->setBounds (h.removeFromLeft (110));
         resetButton.setBounds (h.removeFromRight (kButtonWidth));
         h.removeFromRight (6);
         if (audioSettingsButton.isVisible())
@@ -246,7 +246,7 @@ void VcabToneEditor::resized()
         }
         else
             h.removeFromRight (4);
-        auto* input = control (vcab::P::inputChannel);
+        auto* input = control (vcab::tone::P::inputChannel);
         input->combo->setBounds (h.removeFromRight (kInputComboWidth));
         input->label.setBounds (h.removeFromRight (textWidth (input->label.getText()) + kLabelInset + kLabelGap));
     }
@@ -274,7 +274,7 @@ void VcabToneEditor::resized()
             auto title = col.removeFromTop (kRow).reduced (0, 3);
             if (c == 0 || c == 4)
             {
-                auto* t = control (c == 0 ? vcab::P::lowCutOn : vcab::P::highCutOn)->toggle.get();
+                auto* t = control (c == 0 ? vcab::tone::P::lowCutOn : vcab::tone::P::highCutOn)->toggle.get();
                 const int w = juce::jmin (title.getWidth(), kToggleBox + textWidth (t->getButtonText()) + 4);
                 t->setBounds (title.withSizeKeepingCentre (w, title.getHeight()));
             }
@@ -283,10 +283,10 @@ void VcabToneEditor::resized()
             for (int row = 0; row < kEqRows; ++row)
             {
                 auto cell = col.removeFromTop (kRow).reduced (0, 3);
-                if (row == kEqRows - 1 && kEqWidth[c] != vcab::P::count)
+                if (row == kEqRows - 1 && kEqWidth[c] != vcab::tone::P::count)
                     control (kEqWidth[c])->slider->setBounds (cell);
                 const auto id = kEqGrid[c][row];
-                if (id == vcab::P::count)
+                if (id == vcab::tone::P::count)
                     continue;
                 auto* ctl = control (id);
                 if (ctl->slider != nullptr)
@@ -303,11 +303,11 @@ void VcabToneEditor::resized()
     {
         auto s = deessArea.reduced (8, 6);
         auto col0 = s.removeFromLeft (180);
-        control (vcab::P::deessOn)->toggle->setBounds (col0.removeFromTop (kRow).reduced (0, 3));
+        control (vcab::tone::P::deessOn)->toggle->setBounds (col0.removeFromTop (kRow).reduced (0, 3));
         listenButton.setBounds (col0.removeFromTop (kRow).reduced (0, 3));
         s.removeFromLeft (8);
 
-        auto labelW = [&] (std::initializer_list<vcab::P> ids)
+        auto labelW = [&] (std::initializer_list<vcab::tone::P> ids)
         {
             int w = 0;
             for (auto id : ids)
@@ -316,7 +316,7 @@ void VcabToneEditor::resized()
         };
         const int gap = 14;
         const int colW = (s.getWidth() - gap * 2) / 3;
-        auto place = [this] (vcab::P id, juce::Rectangle<int> line, int lw)
+        auto place = [this] (vcab::tone::P id, juce::Rectangle<int> line, int lw)
         {
             auto* c = control (id);
             line = line.reduced (0, 3);
@@ -328,14 +328,14 @@ void VcabToneEditor::resized()
         auto col2 = s.removeFromLeft (colW);
         s.removeFromLeft (gap);
         auto col3 = s;
-        const int l1 = labelW ({ vcab::P::deessSplit, vcab::P::deessLow });
-        const int l2 = labelW ({ vcab::P::deessSensitivity, vcab::P::deessHigh });
-        place (vcab::P::deessSplit, col1.removeFromTop (kRow), l1);
-        place (vcab::P::deessLow, col1.removeFromTop (kRow), l1);
-        place (vcab::P::deessSensitivity, col2.removeFromTop (kRow), l2);
-        place (vcab::P::deessHigh, col2.removeFromTop (kRow), l2);
-        const int l3 = labelW ({ vcab::P::deessMaxCut });
-        place (vcab::P::deessMaxCut, col3.removeFromTop (kRow), l3);
+        const int l1 = labelW ({ vcab::tone::P::deessSplit, vcab::tone::P::deessLow });
+        const int l2 = labelW ({ vcab::tone::P::deessSensitivity, vcab::tone::P::deessHigh });
+        place (vcab::tone::P::deessSplit, col1.removeFromTop (kRow), l1);
+        place (vcab::tone::P::deessLow, col1.removeFromTop (kRow), l1);
+        place (vcab::tone::P::deessSensitivity, col2.removeFromTop (kRow), l2);
+        place (vcab::tone::P::deessHigh, col2.removeFromTop (kRow), l2);
+        const int l3 = labelW ({ vcab::tone::P::deessMaxCut });
+        place (vcab::tone::P::deessMaxCut, col3.removeFromTop (kRow), l3);
         meter.labelWidth = l3;
         meter.setBounds (col3.removeFromTop (kRow).reduced (0, 3));
     }
@@ -348,7 +348,7 @@ void VcabToneEditor::resized()
 void VcabToneEditor::timerCallback()
 {
     const auto s = proc.currentSettings();
-    auto dim = [this] (vcab::P id, bool on)
+    auto dim = [this] (vcab::tone::P id, bool on)
     {
         if (auto* c = control (id))
         {
@@ -359,29 +359,29 @@ void VcabToneEditor::timerCallback()
         }
     };
     // オフにした帯域の部品は薄くする（操作はできる）
-    dim (vcab::P::lowCutFreq, s.eq.lowCutOn);
-    dim (vcab::P::lowCutSlope, s.eq.lowCutOn);
-    dim (vcab::P::highCutFreq, s.eq.highCutOn);
-    dim (vcab::P::highCutSlope, s.eq.highCutOn);
+    dim (vcab::tone::P::lowCutFreq, s.eq.lowCutOn);
+    dim (vcab::tone::P::lowCutSlope, s.eq.lowCutOn);
+    dim (vcab::tone::P::highCutFreq, s.eq.highCutOn);
+    dim (vcab::tone::P::highCutSlope, s.eq.highCutOn);
     // 低域・中域・高域の最後の行: シェルフなら傾き、ベルなら幅
-    const std::pair<vcab::Shape, int> shapes[] = { { s.eq.lowShape, 1 }, { s.eq.midShape, 2 }, { s.eq.highShape, 3 } };
+    const std::pair<vcab::tone::Shape, int> shapes[] = { { s.eq.lowShape, 1 }, { s.eq.midShape, 2 }, { s.eq.highShape, 3 } };
     for (auto [shape, c] : shapes)
     {
-        const bool bell = shape == vcab::Shape::bell;
+        const bool bell = shape == vcab::tone::Shape::bell;
         control (kEqGrid[c][kEqRows - 1])->combo->setVisible (! bell);
         control (kEqWidth[c])->slider->setVisible (bell);
     }
-    for (auto id : { vcab::P::deessSplit, vcab::P::deessSensitivity, vcab::P::deessMaxCut, vcab::P::deessLow, vcab::P::deessHigh })
+    for (auto id : { vcab::tone::P::deessSplit, vcab::tone::P::deessSensitivity, vcab::tone::P::deessMaxCut, vcab::tone::P::deessLow, vcab::tone::P::deessHigh })
         dim (id, s.deess.on);
     // バイパスのとき、削った音だけを聞くは効かない
     listenButton.setEnabled (! s.bypass && s.deess.on);
     meter.repaint();
 
     // 入力チャンネルの「自動」に、いま使っているチャンネルを添える
-    if (auto* c = control (vcab::P::inputChannel))
+    if (auto* c = control (vcab::tone::P::inputChannel))
     {
         const auto text = utf8 ("自動（") + (proc.usedInputChannel.load() == 1 ? "2" : "1") + utf8 ("ch を使用中）");
-        const auto& info = vcab::paramInfo (vcab::P::inputChannel);
+        const auto& info = vcab::tone::paramInfo (vcab::tone::P::inputChannel);
         auto* combo = c->combo.get();
         if (combo->getItemText (0) != text && ! combo->isPopupActive())
         {
@@ -390,7 +390,7 @@ void VcabToneEditor::timerCallback()
             for (size_t i = 1; i < info.choices.size(); ++i)
                 combo->addItem (utf8 (info.choices[i]), static_cast<int> (i) + 1);
         }
-        const int index = static_cast<int> (std::lround (proc.value (vcab::P::inputChannel)));
+        const int index = static_cast<int> (std::lround (proc.value (vcab::tone::P::inputChannel)));
         if (combo->getSelectedItemIndex() != index)
             combo->setSelectedItemIndex (index, juce::dontSendNotification);
     }

@@ -60,7 +60,7 @@ public:
     // 入力が止まった後も、IIR（ローカットの 20Hz など）の余韻が少し残る
     double getTailLengthSeconds() const override { return 0.1; }
     // ホストのバイパスを、画面の「バイパス」と同じものにする（ホスト側で切っても中の判定が続き、10ms でなめらかに移る。VcabDenoise と同じ）
-    juce::AudioProcessorParameter* getBypassParameter() const override { return param (vcab::P::bypass); }
+    juce::AudioProcessorParameter* getBypassParameter() const override { return param (vcab::tone::P::bypass); }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -72,13 +72,13 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState& state() { return apvts; }
-    juce::RangedAudioParameter* param (vcab::P id) const { return params[static_cast<size_t> (id)]; }
-    float value (vcab::P id) const { return params[static_cast<size_t> (id)]->convertFrom0to1 (params[static_cast<size_t> (id)]->getValue()); }
-    vcab::Settings currentSettings() const;
+    juce::RangedAudioParameter* param (vcab::tone::P id) const { return params[static_cast<size_t> (id)]; }
+    float value (vcab::tone::P id) const { return params[static_cast<size_t> (id)]->convertFrom0to1 (params[static_cast<size_t> (id)]->getValue()); }
+    vcab::tone::Settings currentSettings() const;
     void resetAllParameters(); // すべての設定値を初期値に戻す（入力チャンネルは戻さない）
 
     // 画面用
-    vcab::EngineMeters& meters() { return engine.meters; }
+    vcab::tone::EngineMeters& meters() { return engine.meters; }
     double sampleRate() const { return currentSampleRate.load(); }
     SpectrumFifo inputFifo, outputFifo;
     std::atomic<int> usedInputChannel { 0 }; // 自動のときに使っている入力チャンネル（0 = 1ch、1 = 2ch）
@@ -93,10 +93,10 @@ private:
     void mixToMono (const juce::AudioBuffer<float>& buffer, int start, int n, int choice); // 入力チャンネルの設定に従って mono に書く
 
     juce::AudioProcessorValueTreeState apvts;
-    std::array<juce::RangedAudioParameter*, vcab::kNumParams> params {};
+    std::array<juce::RangedAudioParameter*, vcab::tone::kNumParams> params {};
     std::atomic<double> currentSampleRate { 48000.0 };
 
-    vcab::Engine engine;
+    vcab::tone::Engine engine;
     std::vector<float> mono;
 
     // 入力チャンネルの自動選択（VcabDenoise・VcabShift と同じ形）

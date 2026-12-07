@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace vcab
+namespace vcab::tone
 {
 
 // パラメータの番号（ホストのオートメーションの一覧もこの順番）。Params.cpp の表もこの順番に並べる。
@@ -118,4 +118,4 @@ struct Settings
 
 std::array<float, kNumParams> defaultValues();
 
-} // namespace vcab
+} // namespace vcab::tone

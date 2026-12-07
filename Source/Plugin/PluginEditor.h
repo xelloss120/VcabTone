@@ -36,7 +36,7 @@ private:
 
     struct Control
     {
-        vcab::P id;
+        vcab::tone::P id;
         juce::Label label;
         std::unique_ptr<LimitedSlider> slider;
         std::unique_ptr<juce::ComboBox> combo;
@@ -69,7 +69,7 @@ private:
     juce::Label eqTitles[3]; // 低域・中域・高域の見出し（カットはオン/オフのチェックボックスが見出し）
     juce::Rectangle<int> eqArea, deessArea; // 操作の帯（paint で下地を描く）
 
-    Control* control (vcab::P id);
-    Control& add (vcab::P id, bool withLabel);
+    Control* control (vcab::tone::P id);
+    Control& add (vcab::tone::P id, bool withLabel);
     void timerCallback() override;
 };

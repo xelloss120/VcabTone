@@ -8,7 +8,7 @@
 
 #include <array>
 
-namespace vcab
+namespace vcab::tone
 {
 
 class Eq
@@ -77,4 +77,4 @@ private:
     unsigned stepContinuous(); // 連続の値を 1 歩追う。返り値は動いた値の帯域（Band の組み合わせ）
 };
 
-} // namespace vcab
+} // namespace vcab::tone

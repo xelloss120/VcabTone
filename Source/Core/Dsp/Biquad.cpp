@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace vcab
+namespace vcab::tone
 {
 
 std::complex<double> BiquadCoeffs::response (double f, double fs) const
@@ -109,4 +109,4 @@ BiquadCoeffs peak (double f, double gainDb, double octaves, double fs)
 
 } // namespace design
 
-} // namespace vcab
+} // namespace vcab::tone

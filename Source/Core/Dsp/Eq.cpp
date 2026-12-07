@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace vcab
+namespace vcab::tone
 {
 
 namespace
@@ -299,4 +299,4 @@ void Eq::process (float* data, int n)
     }
 }
 
-} // namespace vcab
+} // namespace vcab::tone

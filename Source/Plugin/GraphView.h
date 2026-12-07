@@ -42,7 +42,7 @@ private:
     std::vector<float> window, inRing, outRing, inPow, outPow, inDb, outDb, pullBuf, work;
     int inRingPos = 0, outRingPos = 0;
 
-    vcab::Settings settings;
+    vcab::tone::Settings settings;
     float shownCut = 0.0f;       // 削り量の表示（すぐ上がり、ゆっくり下がる）
     double sibilantUntil = 0.0;  // サ行の印を灯しておく時刻（ms）
 
@@ -58,13 +58,13 @@ private:
 
     // EQ の特性の曲線（設定と大きさが変わったときだけ計算し直す）
     juce::Path eqCurve;
-    vcab::EqSettings eqCurveSettings;
+    vcab::tone::EqSettings eqCurveSettings;
     bool eqCurveValid = false;
     juce::Rectangle<float> eqCurveArea;
     double eqCurveFs = -1.0;
 
     // 開いている操作（ホストに伝える beginChangeGesture の数。ドラッグ中のダブルクリックやホイールで、二重に開かないように）
-    std::array<int, vcab::kNumParams> gestureDepth {};
+    std::array<int, vcab::tone::kNumParams> gestureDepth {};
 
     void timerCallback() override;
     void computeSpectrum (const std::vector<float>& ring, int ringPos, std::vector<float>& power, std::vector<float>& db);
@@ -77,15 +77,15 @@ private:
     float yForEq (float db) const;
     float eqForY (float y) const;
 
-    static vcab::P freqParam (int i);
-    static vcab::P gainParam (int i); // カットは count（増減なし）
+    static vcab::tone::P freqParam (int i);
+    static vcab::tone::P gainParam (int i); // カットは count（増減なし）
     bool pointOn (int i) const;
-    static vcab::P shapeParam (int i); // カットは count
-    static vcab::P widthParam (int i); // カットは count
+    static vcab::tone::P shapeParam (int i); // カットは count
+    static vcab::tone::P widthParam (int i); // カットは count
     bool isBell (int i) const;  // 低域・中域・高域の、いまの形
     bool isShelf (int i) const;
     juce::Point<float> pointPos (int i) const;
     int hitPoint (juce::Point<float> p) const;
-    void setParam (vcab::P id, float v);
-    void gesture (vcab::P id, bool start);
+    void setParam (vcab::tone::P id, float v);
+    void gesture (vcab::tone::P id, bool start);
 };

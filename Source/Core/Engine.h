@@ -10,7 +10,7 @@
 #include <atomic>
 #include <vector>
 
-namespace vcab
+namespace vcab::tone
 {
 
 // 画面用の値（音の処理のスレッドが書き、画面のスレッドが読む）
@@ -48,4 +48,4 @@ private:
     void processChunk (float* data, int n);
 };
 
-} // namespace vcab
+} // namespace vcab::tone

@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace vcab
+namespace vcab::tone
 {
 
 class DeEsser
@@ -102,4 +102,4 @@ private:
     void endFrame();
 };
 
-} // namespace vcab
+} // namespace vcab::tone

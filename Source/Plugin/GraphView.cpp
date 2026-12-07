@@ -19,7 +19,7 @@ const char* const kPointNames[] = { "ローカット", "低域", "中域", "高�
 
 namespace
 {
-bool sameEq (const vcab::EqSettings& a, const vcab::EqSettings& b)
+bool sameEq (const vcab::tone::EqSettings& a, const vcab::tone::EqSettings& b)
 {
     return a.lowCutOn == b.lowCutOn && a.lowCutFreq == b.lowCutFreq && a.lowCutSlope == b.lowCutSlope
            && a.lowShape == b.lowShape && a.lowGain == b.lowGain && a.lowFreq == b.lowFreq && a.lowSlope == b.lowSlope && a.lowWidth == b.lowWidth
@@ -53,9 +53,9 @@ GraphView::~GraphView()
 {
     stopTimer();
     // ドラッグの途中で画面が閉じられたときも、開いた操作を閉じておく
-    for (int i = 0; i < vcab::kNumParams; ++i)
+    for (int i = 0; i < vcab::tone::kNumParams; ++i)
         if (gestureDepth[static_cast<size_t> (i)] > 0)
-            proc.param (static_cast<vcab::P> (i))->endChangeGesture();
+            proc.param (static_cast<vcab::tone::P> (i))->endChangeGesture();
 }
 
 bool GraphView::sibilantLit() const
@@ -160,38 +160,38 @@ float GraphView::eqForY (float y) const
     return (a.getCentreY() - y) / (a.getHeight() * 0.5f) * kEqRange;
 }
 
-vcab::P GraphView::freqParam (int i)
+vcab::tone::P GraphView::freqParam (int i)
 {
-    const vcab::P ids[] = { vcab::P::lowCutFreq, vcab::P::lowFreq, vcab::P::midFreq, vcab::P::highFreq, vcab::P::highCutFreq };
+    const vcab::tone::P ids[] = { vcab::tone::P::lowCutFreq, vcab::tone::P::lowFreq, vcab::tone::P::midFreq, vcab::tone::P::highFreq, vcab::tone::P::highCutFreq };
     return ids[i];
 }
 
-vcab::P GraphView::gainParam (int i)
+vcab::tone::P GraphView::gainParam (int i)
 {
-    const vcab::P ids[] = { vcab::P::count, vcab::P::lowGain, vcab::P::midGain, vcab::P::highGain, vcab::P::count };
+    const vcab::tone::P ids[] = { vcab::tone::P::count, vcab::tone::P::lowGain, vcab::tone::P::midGain, vcab::tone::P::highGain, vcab::tone::P::count };
     return ids[i];
 }
 
-vcab::P GraphView::shapeParam (int i)
+vcab::tone::P GraphView::shapeParam (int i)
 {
-    const vcab::P ids[] = { vcab::P::count, vcab::P::lowShape, vcab::P::midShape, vcab::P::highShape, vcab::P::count };
+    const vcab::tone::P ids[] = { vcab::tone::P::count, vcab::tone::P::lowShape, vcab::tone::P::midShape, vcab::tone::P::highShape, vcab::tone::P::count };
     return ids[i];
 }
 
-vcab::P GraphView::widthParam (int i)
+vcab::tone::P GraphView::widthParam (int i)
 {
-    const vcab::P ids[] = { vcab::P::count, vcab::P::lowWidth, vcab::P::midWidth, vcab::P::highWidth, vcab::P::count };
+    const vcab::tone::P ids[] = { vcab::tone::P::count, vcab::tone::P::lowWidth, vcab::tone::P::midWidth, vcab::tone::P::highWidth, vcab::tone::P::count };
     return ids[i];
 }
 
 bool GraphView::isBell (int i) const
 {
-    return shapeParam (i) != vcab::P::count && std::lround (proc.value (shapeParam (i))) == static_cast<long> (vcab::Shape::bell);
+    return shapeParam (i) != vcab::tone::P::count && std::lround (proc.value (shapeParam (i))) == static_cast<long> (vcab::tone::Shape::bell);
 }
 
 bool GraphView::isShelf (int i) const
 {
-    return shapeParam (i) != vcab::P::count && ! isBell (i);
+    return shapeParam (i) != vcab::tone::P::count && ! isBell (i);
 }
 
 bool GraphView::pointOn (int i) const
@@ -210,7 +210,7 @@ juce::Point<float> GraphView::pointPos (int i) const
     const auto a = plotArea();
     const float hz = proc.value (freqParam (i));
     float db = 0.0f;
-    if (gainParam (i) == vcab::P::count)
+    if (gainParam (i) == vcab::tone::P::count)
         db = pointOn (i) ? -3.0f : 0.0f;
     else
         db = proc.value (gainParam (i)) * (isShelf (i) ? 0.5f : 1.0f);
@@ -367,7 +367,7 @@ void GraphView::paint (juce::Graphics& g)
     // ディエッサーの削り量（境目から上のシェルフ。0dB の線から下へ塗る）
     if (shownCut > 0.05f && d.on && ! settings.bypass)
     {
-        const auto shelf = vcab::design::highShelf2 (d.split, -shownCut, vcab::DeEsser::Tuning {}.shelfQ, fs);
+        const auto shelf = vcab::tone::design::highShelf2 (d.split, -shownCut, vcab::tone::DeEsser::Tuning {}.shelfQ, fs);
         juce::Path fill, line;
         const float y0 = yForEq (0.0f);
         fill.startNewSubPath (a.getX(), y0);
@@ -398,12 +398,12 @@ void GraphView::paint (juce::Graphics& g)
     {
         if (! eqCurveValid || ! sameEq (settings.eq, eqCurveSettings) || a != eqCurveArea || fs != eqCurveFs)
         {
-            const auto chain = vcab::Eq::design (settings.eq, fs);
+            const auto chain = vcab::tone::Eq::design (settings.eq, fs);
             eqCurve.clear();
             for (int k = 0; k < pixels; ++k)
             {
                 const float x = a.getX() + static_cast<float> (k);
-                const float db = static_cast<float> (vcab::Eq::responseDb (chain, pixelHz[static_cast<size_t> (k)], fs));
+                const float db = static_cast<float> (vcab::tone::Eq::responseDb (chain, pixelHz[static_cast<size_t> (k)], fs));
                 const float y = yForEq (juce::jlimit (-kEqRange - 2.0f, kEqRange + 2.0f, db));
                 if (k == 0)
                     eqCurve.startNewSubPath (x, y);
@@ -442,7 +442,7 @@ void GraphView::paint (juce::Graphics& g)
         {
             const float hz = proc.value (freqParam (i));
             juce::String text = utf8 (kPointNames[i]) + "  " + (hz >= 1000.0f ? juce::String (hz / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz");
-            if (gainParam (i) != vcab::P::count)
+            if (gainParam (i) != vcab::tone::P::count)
             {
                 const float gdb = proc.value (gainParam (i));
                 text << "  " << (gdb > 0.0f ? "+" : "") << juce::String (gdb, 1) << " dB";
@@ -465,15 +465,15 @@ void GraphView::paint (juce::Graphics& g)
     // サ行の検出と削り量の数字は、ディエッサーの帯のメーターに出す（グラフには出さない。2026-11-26）
 }
 
-void GraphView::setParam (vcab::P id, float v)
+void GraphView::setParam (vcab::tone::P id, float v)
 {
     auto* p = proc.param (id);
     p->setValueNotifyingHost (p->convertTo0to1 (v));
 }
 
-void GraphView::gesture (vcab::P id, bool start)
+void GraphView::gesture (vcab::tone::P id, bool start)
 {
-    if (id == vcab::P::count)
+    if (id == vcab::tone::P::count)
         return;
     // ドラッグ中にダブルクリックやホイールが来ても、ホストには 1 つの操作として伝える
     // （JUCE は、開いている操作をもう一度開くと止まる。jassert）
@@ -492,7 +492,7 @@ void GraphView::mouseMove (const juce::MouseEvent& e)
     const int before = hoverPoint;
     hoverPoint = hitPoint (e.position);
     setMouseCursor (hoverPoint < 0 ? juce::MouseCursor::NormalCursor
-                    : gainParam (hoverPoint) == vcab::P::count ? juce::MouseCursor::LeftRightResizeCursor
+                    : gainParam (hoverPoint) == vcab::tone::P::count ? juce::MouseCursor::LeftRightResizeCursor
                                                                : juce::MouseCursor::UpDownLeftRightResizeCursor);
     if (before != hoverPoint)
         repaint();
@@ -521,11 +521,11 @@ void GraphView::mouseDrag (const juce::MouseEvent& e)
 {
     if (dragPoint < 0)
         return;
-    const auto& fi = vcab::paramInfo (freqParam (dragPoint));
+    const auto& fi = vcab::tone::paramInfo (freqParam (dragPoint));
     setParam (freqParam (dragPoint), juce::jlimit (fi.minValue, fi.maxValue, hzForX (e.position.x)));
-    if (gainParam (dragPoint) != vcab::P::count)
+    if (gainParam (dragPoint) != vcab::tone::P::count)
     {
-        const auto& gi = vcab::paramInfo (gainParam (dragPoint));
+        const auto& gi = vcab::tone::paramInfo (gainParam (dragPoint));
         const float db = eqForY (e.position.y) * (isShelf (dragPoint) ? 2.0f : 1.0f);
         setParam (gainParam (dragPoint), juce::jlimit (gi.minValue, gi.maxValue, db));
     }
@@ -549,9 +549,9 @@ void GraphView::mouseDoubleClick (const juce::MouseEvent& e)
     const int i = hitPoint (e.position);
     if (i < 0)
         return;
-    const auto id = gainParam (i) != vcab::P::count ? gainParam (i) : freqParam (i);
+    const auto id = gainParam (i) != vcab::tone::P::count ? gainParam (i) : freqParam (i);
     gesture (id, true);
-    setParam (id, gainParam (i) != vcab::P::count ? 0.0f : vcab::paramInfo (id).defaultValue);
+    setParam (id, gainParam (i) != vcab::tone::P::count ? 0.0f : vcab::tone::paramInfo (id).defaultValue);
     gesture (id, false);
     settings = proc.currentSettings();
     repaint();
@@ -562,12 +562,12 @@ void GraphView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
     if (w.deltaY == 0.0f)
         return;
     const int i = hitPoint (e.position);
-    if (i < 0 || gainParam (i) == vcab::P::count)
+    if (i < 0 || gainParam (i) == vcab::tone::P::count)
         return;
     const bool up = w.deltaY > 0.0f;
     const bool bell = isBell (i);
     const auto id = bell ? widthParam (i) : gainParam (i);
-    const auto& info = vcab::paramInfo (id);
+    const auto& info = vcab::tone::paramInfo (id);
     // 幅は 1/12 オクターブずつ掛け算で、増減は 0.5dB ずつ
     const float v = bell ? proc.value (id) * std::exp2 ((up ? 1.0f : -1.0f) / 12.0f) : proc.value (id) + (up ? 0.5f : -0.5f);
     gesture (id, true);

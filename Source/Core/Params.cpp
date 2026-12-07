@@ -4,7 +4,7 @@
 #include <cassert>
 #include <cmath>
 
-namespace vcab
+namespace vcab::tone
 {
 
 namespace
@@ -225,4 +225,4 @@ Settings Settings::fromValues (const std::array<float, kNumParams>& v)
     return settingsFromValuesInRange (w);
 }
 
-} // namespace vcab
+} // namespace vcab::tone

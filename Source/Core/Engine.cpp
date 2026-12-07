@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace vcab
+namespace vcab::tone
 {
 
 namespace
@@ -95,4 +95,4 @@ void Engine::processChunk (float* data, int n)
         meters.sibilantSeen.store (true, std::memory_order_relaxed);
 }
 
-} // namespace vcab
+} // namespace vcab::tone
